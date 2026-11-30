@@ -1,5 +1,10 @@
 **/.DS_Store
-**/.git
-**/.gitignore
-**/README.md
-**/LICENSE
+.git
+.gitignore
+README.md
+LICENSE
+.vscode
+notes
+.mcp.json
+.iris-agentic-dev.toml
+demo/.env

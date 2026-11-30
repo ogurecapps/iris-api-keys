@@ -6,3 +6,5 @@ fields.md
 # MCP / iris-agentic-dev config
 .mcp.json
 .iris-agentic-dev.toml
+# Demo master key
+demo/.env

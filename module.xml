@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Export generator="Cache" version="25">
+    <Document name="iris-api-keys.ZPM">
+        <Module>
+            <Name>iris-api-keys</Name>
+            <Version>0.1.0</Version>
+            <Description>API authorization for IRIS-to-IRIS integrations: scoped bearer tokens with hashed storage, expiry and revocation; encrypted storage of outbound tokens</Description>
+            <Keywords>api token bearer authorization scopes security</Keywords>
+            <Packaging>module</Packaging>
+            <LifecycleClass>%IPM.Lifecycle.Module</LifecycleClass>
+            <SourcesRoot>src</SourcesRoot>
+            <Resource Name="ApiKeys.PKG"/>
+            <Resource Name="ApiKeys.INC"/>
+            <UnitTest Name="/tests" Package="ApiKeysTest" Phase="test"/>
+             <Author>
+                <Name>Andrew Sklyarov</Name>
+                <Copyright>2026</Copyright>
+                <License>Apache-2.0</License>
+            </Author>
+        </Module>
+    </Document>
+</Export>
