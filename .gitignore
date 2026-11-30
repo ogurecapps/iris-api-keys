@@ -1,0 +1,8 @@
+.vscode
+fields.md
+.DS_Store
+# Local notes
+/notes/
+# MCP / iris-agentic-dev config
+.mcp.json
+.iris-agentic-dev.toml
