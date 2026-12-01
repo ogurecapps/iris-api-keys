@@ -29,6 +29,25 @@ ClassMethod CreateClient(
 	Return sc
 }
 
+/// Saves and logs only what has changed
+ClassMethod UpdateClient(
+	client As ApiKeys.Issuer.Client,
+	contact As %String,
+	disabled As %Boolean,
+	actor As %String) As %Status
+{
+	Set changes = ""
+	Set:contact'=client.Contact changes = changes_$LISTBUILD("contact")
+	Set:disabled'=client.Disabled changes = changes_$LISTBUILD($SELECT(disabled: "disabled", 1: "enabled"))
+	Return:changes="" $$$OK
+
+	Set client.Contact = contact
+	Set client.Disabled = disabled
+	Set sc = client.%Save()
+	Do:$$$ISOK(sc) ##class(ApiKeys.Issuer.Event).Log("client", client, , actor, $LISTTOSTRING(changes, ", "))
+	Return sc
+}
+
 ClassMethod Issue(
 	client As ApiKeys.Issuer.Client,
 	name As %String,
@@ -129,37 +148,46 @@ ClassMethod CheckDays(days As %Integer) As %Status
 ClassMethod ListClients() As %DynamicArray
 {
 	Set res = []
-	Set rs = ..Query("SELECT ID, Name, Contact, Disabled, Created FROM ApiKeys_Issuer.Client ORDER BY Name")
+	Set rs = ..Query("SELECT ID FROM ApiKeys_Issuer.Client ORDER BY Name")
 	While rs.%Next() {
-		Set item = {"id": (+rs.ID), "name": (rs.Name), "contact": (rs.Contact), "created": (..ISOTime(rs.Created))}
-		Do item.%Set("disabled", rs.Disabled, "boolean")
-		Do res.%Push(item)
+		Do res.%Push(..ClientJSON(##class(ApiKeys.Issuer.Client).%OpenId(rs.ID)))
 	}
 	Return res
 }
 
-/// The token hash is never returned
+ClassMethod ClientJSON(client As ApiKeys.Issuer.Client) As %DynamicObject
+{
+	Set res = {"id": (+client.%Id()), "name": (client.Name), "contact": (client.Contact), "created": (..ISOTime(client.Created))}
+	Do res.%Set("disabled", client.Disabled, "boolean")
+	Return res
+}
+
 ClassMethod ListTokens(clientId As %Integer) As %DynamicArray
 {
 	Set res = []
 	Set rs = ..Query("SELECT ID FROM ApiKeys_Issuer.Token WHERE Client = ? ORDER BY Created DESC, ID DESC", clientId)
 	While rs.%Next() {
-		Set tok = ##class(ApiKeys.Issuer.Token).%OpenId(rs.ID)
-		Set item = {
-			"id": (+rs.ID),
-			"name": (tok.Name),
-			"hint": (tok.Hint),
-			"scopes": (..ScopesArray(tok.Scopes)),
-			"created": (..ISOTime(tok.Created)),
-			"createdBy": (tok.CreatedBy),
-			"expiresAt": (..ISOTime(tok.ExpiresAt)),
-			"revokedAt": (..ISOTime(tok.RevokedAt)),
-			"revokedBy": (tok.RevokedBy),
-			"lastUsed": (tok.LastUsedLogicalToOdbc(tok.LastUsed))
-		}
-		Do item.%Set("active", tok.IsActive(), "boolean")
-		Do res.%Push(item)
+		Do res.%Push(..TokenJSON(##class(ApiKeys.Issuer.Token).%OpenId(rs.ID)))
 	}
+	Return res
+}
+
+/// The token hash is never returned
+ClassMethod TokenJSON(tok As ApiKeys.Issuer.Token) As %DynamicObject
+{
+	Set res = {
+		"id": (+tok.%Id()),
+		"name": (tok.Name),
+		"hint": (tok.Hint),
+		"scopes": (..ScopesArray(tok.Scopes)),
+		"created": (..ISOTime(tok.Created)),
+		"createdBy": (tok.CreatedBy),
+		"expiresAt": (..ISOTime(tok.ExpiresAt)),
+		"revokedAt": (..ISOTime(tok.RevokedAt)),
+		"revokedBy": (tok.RevokedBy),
+		"lastUsed": (tok.LastUsedLogicalToOdbc(tok.LastUsed))
+	}
+	Do res.%Set("active", tok.IsActive(), "boolean")
 	Return res
 }
 
