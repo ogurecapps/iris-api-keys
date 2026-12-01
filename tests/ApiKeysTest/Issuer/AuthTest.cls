@@ -1,22 +1,7 @@
 Include ApiKeys
 
-/// Every test news %request, %response and %ApiKeysToken and builds a fake request with Request()
 Class ApiKeysTest.Issuer.AuthTest Extends ApiKeysTest.TestCase
 {
-
-ClassMethod Request(header As %String = "")
-{
-	Set %request = ##class(%CSP.Request).%New()
-	Set:header'="" %request.CgiEnvs("HTTP_AUTHORIZATION") = header
-	Set %response = ##class(%CSP.Response).%New()
-}
-
-Method Issue(scopes As %List = {$LISTBUILD("test:read")}) As %String
-{
-	Set sc = ##class(ApiKeys.Issuer.Service).Issue(..NewClient(), "t", scopes, 30, "test", .token)
-	Do $$$AssertStatusOK(sc, "Test token issued")
-	Return token
-}
 
 ClassMethod Guarded(Output reached As %Boolean) As %Status
 {

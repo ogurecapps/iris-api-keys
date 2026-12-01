@@ -1,4 +1,4 @@
-Class ApiKeysTest.Issuer.ScopeRegistryTest Extends %UnitTest.TestCase
+Class ApiKeysTest.Issuer.ScopeRegistryTest Extends ApiKeysTest.TestCase
 {
 
 Method TestAllIncludesSubclass()
