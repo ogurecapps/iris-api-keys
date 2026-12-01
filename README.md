@@ -17,6 +17,43 @@ The module is meant for system-to-system integrations only. It does not distingu
 zpm "install iris-api-keys"
 ```
 
+## What gets installed
+
+```
+Classes
+├── ApiKeys.Issuer.*                  receiving side
+│   ├── Client, Token, Event          persistent: API clients, their tokens, audit log
+│   ├── ScopeRegistry                 base class for the application's scope registry
+│   ├── Service                       operations on clients and tokens
+│   ├── Auth                          checks the bearer token and scope of a request
+│   ├── Scoped, REST                  scope declaration for REST classes, ready-made REST base class
+│   └── Admin                         REST endpoints for an admin front end
+└── ApiKeys.Outbound.*                calling side
+    ├── Credential                    persistent: encrypted tokens for outgoing requests
+    └── Cipher                        encryption with the master key
+
+Include
+└── ApiKeys.inc                       $$$ApiKeysToken, $$$RequireScope
+
+SQL tables
+├── ApiKeys_Issuer.Client, ApiKeys_Issuer.Token, ApiKeys_Issuer.Event
+└── ApiKeys_Outbound.Credential
+
+Globals
+├── ^ApiKeys.Issuer.*, ^ApiKeys.Outbound.*    table data and indices
+├── ^ApiKeys.Config                           settings, set by the application
+└── ^ApiKeys.DenyCount                        daily counter that limits denial entries in the audit log
+```
+
+All globals start with `ApiKeys.`, so a single global mapping covers the module's data.
+
+The module creates no web applications: the application creates its own and plugs the module in:
+
+- `Include ApiKeys` in classes that use the macros;
+- a subclass of `ApiKeys.Issuer.ScopeRegistry` that declares the application's scopes;
+- an API class that extends `ApiKeys.Issuer.REST`, or adds `ApiKeys.Issuer.Scoped` to its own REST base class;
+- optionally, a subclass of `ApiKeys.Issuer.Admin` for the admin endpoints.
+
 ## Settings
 
 Settings are stored in the `^ApiKeys.Config` global and set by the application, usually in its installer:
