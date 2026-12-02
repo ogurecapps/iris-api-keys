@@ -1,0 +1,7 @@
+zpm "load /home/irisowner/dev -v"
+do $system.OBJ.LoadDir("/home/irisowner/dev/demo/issuer", "ck", , 1)
+set ^ApiKeys.Config("Prefix") = "demo"
+zn "%SYS"
+set props("NameSpace") = "USER", props("DispatchClass") = "Demo.Points", props("AutheEnabled") = 64, props("MatchRoles") = ":%DB_USER"
+do ##class(Security.Applications).Create("/demo/api", .props)
+halt

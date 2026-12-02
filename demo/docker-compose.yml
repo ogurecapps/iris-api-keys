@@ -1,0 +1,17 @@
+services:
+  issuer:
+    build:
+      context: ..
+      dockerfile: demo/Dockerfile
+      args:
+        SCRIPT: iris-issuer.script
+    ports:
+      - "52780:52773"
+  client:
+    build:
+      context: ..
+      dockerfile: demo/Dockerfile
+      args:
+        SCRIPT: iris-client.script
+    environment:
+      APIKEYS_MASTER_KEY: ${APIKEYS_MASTER_KEY:?run demo/gen-key.sh first}
