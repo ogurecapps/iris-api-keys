@@ -5,7 +5,7 @@ Method TestLog()
 {
 	Set client = ..NewClient()
 	Set tok = ..NewToken(client)
-	Do ##class(ApiKeys.Issuer.Event).Log("issue", client, tok, "admin@example.com", "test:read")
+	Do $$$AssertStatusOK(##class(ApiKeys.Issuer.Event).Log("issue", client, tok, "admin@example.com", "test:read"), "Event saved")
 
 	Set clientId = client.%Id()
 	&sql(SELECT Kind, Token, Actor, Detail INTO :kind, :tokenId, :actor, :detail FROM ApiKeys_Issuer.Event WHERE Client = :clientId)
@@ -13,6 +13,9 @@ Method TestLog()
 	Do $$$AssertEquals(tokenId, tok.%Id(), "Token is stored")
 	Do $$$AssertEquals(actor, "admin@example.com", "Actor is stored")
 	Do $$$AssertEquals(detail, "test:read", "Detail is stored")
+
+	Do $$$AssertStatusOK(##class(ApiKeys.Issuer.Event).Log("issue", client, tok, , $TRANSLATE($JUSTIFY("", 1000), " ", "s")), "Detail holds a scope list as long as Token.Scopes")
+	Do $$$AssertStatusNotOK(##class(ApiKeys.Issuer.Event).Log("unknown", client), "Failed save is returned")
 }
 
 Method TestDenyOncePerDay()

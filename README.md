@@ -228,6 +228,8 @@ do ##class(ApiKeys.Issuer.Service).Revoke(tok.%Id(), $username)
 
 The token itself is shown only once; the database keeps its hash and last 4 characters.
 
+Every change of a client or a token is saved in one transaction with its audit event: if the event cannot be saved, the change is rolled back. Denied requests are logged on a best-effort basis.
+
 **Rotation.** A client may hold several active tokens, so rotation needs no special support: issue a new token, set it on the calling side, then revoke the old one.
 
 ## Admin endpoints
@@ -298,6 +300,7 @@ The endpoints then answer at `/acme/api-keys/...`.
 
 - The token itself is returned only once, in the response to `POST /clients/:id/tokens`; the database keeps only its hash. Show it to the admin with a note to copy it now.
 - Clients and tokens are never deleted: clients are disabled, tokens are revoked.
+- `expiresInDays` is required and must be a JSON number: a whole number of days from 1 to `MaxDays`, or `0` for a token that never expires when `AllowNoExpiry` is set. A missing field, a string or a fraction is rejected with `400`.
 - Dates are ISO 8601 in UTC (`2026-11-30T12:00:00Z`).
 - Errors return `{"error": "..."}` with status `400` (invalid request or a rule such as an unknown scope or the active token limit), `403` (`Actor()` returned `""`) or `404` (unknown client or token).
 

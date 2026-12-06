@@ -12,7 +12,7 @@ Property Token As ApiKeys.Issuer.Token;
 
 Property Actor As %String(MAXLEN = 100);
 
-Property Detail As %String(MAXLEN = 500);
+Property Detail As %String(MAXLEN = 1000);
 
 Index ClientCreatedIdx On (Client, Created);
 
@@ -21,7 +21,7 @@ ClassMethod Log(
 	client As ApiKeys.Issuer.Client,
 	token As ApiKeys.Issuer.Token = "",
 	actor As %String = "",
-	detail As %String = "")
+	detail As %String = "") As %Status
 {
 	Set event = ..%New()
 	Set event.Kind = kind
@@ -29,9 +29,10 @@ ClassMethod Log(
 	Set event.Token = token
 	Set event.Actor = actor
 	Set event.Detail = detail
-	Do event.%Save()
+	Return event.%Save()
 }
 
+/// Best effort: a failed save does not change the denial itself
 ClassMethod Deny(
 	token As ApiKeys.Issuer.Token,
 	reason As %String)

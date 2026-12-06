@@ -16,6 +16,19 @@ Method TestCreateClient()
 	Do $$$AssertEquals(..CountEvents(client, "client"), 1, "Client creation is logged")
 
 	Do $$$AssertStatusNotOK(##class(ApiKeys.Issuer.Service).CreateClient(name, "", "admin", .dup), "Client name is unique")
+	Do $$$AssertEquals($TLEVEL, 0, "No transaction is left open")
+}
+
+/// The event cannot be saved with an actor longer than Event.Actor allows, while the client itself can
+Method TestCreateClientRollback()
+{
+	Set name = ..ClientName()
+	Set sc = ##class(ApiKeys.Issuer.Service).CreateClient(name, "", $TRANSLATE($JUSTIFY("", 101), " ", "a"), .client)
+	Do:$ISOBJECT(client) ..Track(client)
+	Do $$$AssertStatusNotOK(sc, "Client without an audit event is not created")
+	Do $$$AssertEquals(client, "", "No client object on error")
+	Do $$$AssertNotTrue(##class(ApiKeys.Issuer.Client).NameIdxExists(name), "Client save is rolled back")
+	Do $$$AssertEquals($TLEVEL, 0, "No transaction is left open")
 }
 
 Method TestIssue()
@@ -77,6 +90,8 @@ Method TestCheckDays()
 	Do $$$AssertStatusNotOK(##class(ApiKeys.Issuer.Service).CheckDays(366), "Over default MaxDays is rejected")
 	Do $$$AssertStatusNotOK(##class(ApiKeys.Issuer.Service).CheckDays(-1), "Negative lifetime is rejected")
 	Do $$$AssertStatusNotOK(##class(ApiKeys.Issuer.Service).CheckDays(0), "No expiry is rejected by default")
+	Do $$$AssertStatusNotOK(##class(ApiKeys.Issuer.Service).CheckDays(1.5), "Fraction is rejected")
+	Do $$$AssertStatusNotOK(##class(ApiKeys.Issuer.Service).CheckDays("5abc"), "Text after the number is rejected")
 
 	Set ^ApiKeys.Config("MaxDays") = 30
 	Do $$$AssertStatusOK(##class(ApiKeys.Issuer.Service).CheckDays(30), "MaxDays itself is allowed")
@@ -84,6 +99,8 @@ Method TestCheckDays()
 
 	Set ^ApiKeys.Config("AllowNoExpiry") = 1
 	Do $$$AssertStatusOK(##class(ApiKeys.Issuer.Service).CheckDays(0), "No expiry is allowed with AllowNoExpiry")
+	Do $$$AssertStatusNotOK(##class(ApiKeys.Issuer.Service).CheckDays(""), "Empty lifetime is not read as no expiry")
+	Do $$$AssertStatusNotOK(##class(ApiKeys.Issuer.Service).CheckDays("abc"), "Text is not read as no expiry")
 	Do ##class(ApiKeys.Issuer.Service).Issue(..NewClient(), "t", $LISTBUILD("test:read"), 0, "admin", , .tok)
 	Do $$$AssertEquals(tok.ExpiresAt, "", "Token without expiry has empty ExpiresAt")
 }
@@ -105,6 +122,7 @@ Method TestRevoke()
 	Do $$$AssertEquals(..CountEvents(client, "revoke"), 1, "Revoke is logged once")
 
 	Do $$$AssertStatusNotOK(##class(ApiKeys.Issuer.Service).Revoke(-1, "admin"), "Unknown token id is an error")
+	Do $$$AssertEquals($TLEVEL, 0, "No transaction is left open")
 }
 
 Method TestFindActive()

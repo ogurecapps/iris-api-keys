@@ -24,9 +24,17 @@ ClassMethod CreateClient(
 	Set client = ##class(ApiKeys.Issuer.Client).%New()
 	Set client.Name = name
 	Set client.Contact = contact
-	Set sc = client.%Save()
-	Do:$$$ISOK(sc) ##class(ApiKeys.Issuer.Event).Log("client", client, , actor, "created")
-	Return sc
+	Try {
+		Tstart
+		$$$ThrowOnError(client.%Save())
+		$$$ThrowOnError(##class(ApiKeys.Issuer.Event).Log("client", client, , actor, "created"))
+		Tcommit
+	} Catch ex {
+		Trollback 1
+		Set client = ""
+		Return ex.AsStatus()
+	}
+	Return $$$OK
 }
 
 /// Saves and logs only what has changed
@@ -43,9 +51,17 @@ ClassMethod UpdateClient(
 
 	Set client.Contact = contact
 	Set client.Disabled = disabled
-	Set sc = client.%Save()
-	Do:$$$ISOK(sc) ##class(ApiKeys.Issuer.Event).Log("client", client, , actor, $LISTTOSTRING(changes, ", "))
-	Return sc
+	Try {
+		Tstart
+		$$$ThrowOnError(client.%Save())
+		$$$ThrowOnError(##class(ApiKeys.Issuer.Event).Log("client", client, , actor, $LISTTOSTRING(changes, ", ")))
+		Tcommit
+	} Catch ex {
+		Trollback 1
+		Do client.%Reload()
+		Return ex.AsStatus()
+	}
+	Return $$$OK
 }
 
 ClassMethod Issue(
@@ -85,12 +101,16 @@ ClassMethod Issue(
 	Set tok.CreatedBy = actor
 	Set:days>0 tok.ExpiresAt = $SYSTEM.SQL.Functions.DATEADD("dd", days, now)
 
-	Set sc = tok.%Save()
-	If $$$ISERR(sc) {
+	Try {
+		Tstart
+		$$$ThrowOnError(tok.%Save())
+		$$$ThrowOnError(##class(ApiKeys.Issuer.Event).Log("issue", client, tok, actor, tok.Scopes))
+		Tcommit
+	} Catch ex {
+		Trollback 1
 		Set (token, tok) = ""
-		Return sc
+		Return ex.AsStatus()
 	}
-	Do ##class(ApiKeys.Issuer.Event).Log("issue", client, tok, actor, tok.Scopes)
 	Return $$$OK
 }
 
@@ -104,9 +124,16 @@ ClassMethod Revoke(
 
 	Set tok.RevokedAt = $ZDATETIME($ZTIMESTAMP, 3)
 	Set tok.RevokedBy = actor
-	Set sc = tok.%Save()
-	Do:$$$ISOK(sc) ##class(ApiKeys.Issuer.Event).Log("revoke", tok.Client, tok, actor)
-	Return sc
+	Try {
+		Tstart
+		$$$ThrowOnError(tok.%Save())
+		$$$ThrowOnError(##class(ApiKeys.Issuer.Event).Log("revoke", tok.Client, tok, actor))
+		Tcommit
+	} Catch ex {
+		Trollback 1
+		Return ex.AsStatus()
+	}
+	Return $$$OK
 }
 
 ClassMethod FindActive(
@@ -139,8 +166,9 @@ ClassMethod CheckScopes(scopes As %List) As %Status
 
 ClassMethod CheckDays(days As %Integer) As %Status
 {
-	Return:(days = 0)&&$GET(^ApiKeys.Config("AllowNoExpiry"), 0) $$$OK
 	Set max = $GET(^ApiKeys.Config("MaxDays"), 365)
+	Return:days'?1.N $$$ERROR($$$GeneralError, $$$FormatText("Token lifetime must be a whole number of days from 1 to %1", max))
+	Return:(+days = 0)&&$GET(^ApiKeys.Config("AllowNoExpiry"), 0) $$$OK
 	Return:(days < 1)||(days > max) $$$ERROR($$$GeneralError, $$$FormatText("Token lifetime must be from 1 to %1 days", max))
 	Return $$$OK
 }

@@ -92,6 +92,26 @@ Method TestIssueTokenErrors()
 	Do $$$AssertEquals(status, ##class(%CSP.REST).#HTTP404NOTFOUND, "404 for an unknown client")
 }
 
+Method TestIssueTokenLifetime()
+{
+	Set client = ..NewClient()
+	Set ^ApiKeys.Config("AllowNoExpiry") = 1
+
+	Set res = ..Call(.status, "IssueToken", {"name": "ci", "scopes": ["test:read"]}, client.%Id())
+	Do $$$AssertEquals(status, ##class(%CSP.REST).#HTTP400BADREQUEST, "Missing expiresInDays is rejected, not read as no expiry")
+	Do $$$AssertTrue(res.error["expiresInDays", "Error names the field")
+
+	Do ..Call(.status, "IssueToken", {"name": "ci", "scopes": ["test:read"], "expiresInDays": "30"}, client.%Id())
+	Do $$$AssertEquals(status, ##class(%CSP.REST).#HTTP400BADREQUEST, "String lifetime is rejected")
+
+	Do ..Call(.status, "IssueToken", {"name": "ci", "scopes": ["test:read"], "expiresInDays": 1.5}, client.%Id())
+	Do $$$AssertEquals(status, ##class(%CSP.REST).#HTTP400BADREQUEST, "Fractional lifetime is rejected")
+
+	Set res = ..Call(.status, "IssueToken", {"name": "ci", "scopes": ["test:read"], "expiresInDays": 0}, client.%Id())
+	Do $$$AssertNotEquals(res.token, "", "Explicit 0 issues a token without expiry when AllowNoExpiry is set")
+	Do $$$AssertEquals(res.expiresAt, "", "Token has no expiry date")
+}
+
 Method TestRevokeToken()
 {
 	Set tok = ..NewToken(..NewClient())

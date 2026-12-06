@@ -98,6 +98,7 @@ ClassMethod IssueToken(id As %String) As %Status
 	Set sc = ..ReadBody(.req)
 	Return:$$$ISERR(sc) ..Fail(..#HTTP400BADREQUEST, sc)
 	Return:req.%GetTypeOf("scopes")'="array" ..Fail(..#HTTP400BADREQUEST, $$$ERROR($$$GeneralError, "scopes must be an array"))
+	Return:req.%GetTypeOf("expiresInDays")'="number" ..Fail(..#HTTP400BADREQUEST, $$$ERROR($$$GeneralError, "expiresInDays must be a number"))
 
 	Set scopes = ""
 	Set iter = req.scopes.%GetIterator()
@@ -105,7 +106,7 @@ ClassMethod IssueToken(id As %String) As %Status
 		Set scopes = scopes_$LISTBUILD(scope)
 	}
 
-	Set sc = ##class(ApiKeys.Issuer.Service).Issue(client, $ZSTRIP(req.name, "<>WC"), scopes, +req.expiresInDays, ..Actor(), .token, .tok)
+	Set sc = ##class(ApiKeys.Issuer.Service).Issue(client, $ZSTRIP(req.name, "<>WC"), scopes, req.expiresInDays, ..Actor(), .token, .tok)
 	Return:$$$ISERR(sc) ..Fail(..#HTTP400BADREQUEST, sc)
 
 	Write {"id": (+tok.%Id()), "token": (token), "expiresAt": (##class(ApiKeys.Issuer.Service).ISOTime(tok.ExpiresAt))}.%ToJSON()
