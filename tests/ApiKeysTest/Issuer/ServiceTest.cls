@@ -47,6 +47,7 @@ Method TestIssueRejected()
 	Do $$$AssertEquals(token, "", "No token on error")
 	Do $$$AssertEquals(tok, "", "No token object on error")
 	Do $$$AssertStatusNotOK(##class(ApiKeys.Issuer.Service).Issue(client, "t", "", 30, "admin", .token), "Empty scope list is rejected")
+	Do $$$AssertStatusNotOK(##class(ApiKeys.Issuer.Service).Issue(client, "t", $LISTBUILD("test:read test:write"), 30, "admin", .token), "Two scopes in one name are rejected")
 
 	Kill ^ApiKeys.Config("Prefix")
 	Do $$$AssertStatusNotOK(##class(ApiKeys.Issuer.Service).Issue(client, "t", $LISTBUILD("test:read"), 30, "admin", .token), "Prefix is required")

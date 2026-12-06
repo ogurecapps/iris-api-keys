@@ -100,6 +100,8 @@ XData Scopes [ MimeType = application/json ]
 
 A token holds a list of scopes; a check is an exact match, without hierarchies or wildcards.
 
+A scope name is a `scope-token` of OAuth 2.0 (RFC 6749, section 3.3): printable ASCII characters except space, double quote and backslash. A token keeps its scopes separated by spaces, so a registry with any other name does not compile, and such a name is never treated as declared.
+
 ### One scope for the whole class
 
 Extend `ApiKeys.Issuer.REST` and set `SCOPE`. Every route of the class then requires a token with this scope:
