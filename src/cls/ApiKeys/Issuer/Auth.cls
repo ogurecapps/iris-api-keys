@@ -1,11 +1,11 @@
 /// Checks the bearer token of the current request, independent of the REST class hierarchy.
 /// On denial the response is already written as RFC 6750 requires; the HTTP status is also returned in httpStatus
 /// for authorization hooks that set the status themselves.
-/// The token found is put into %ApiKeysToken: a route method gets the client as $$$ApiKeysToken.Client.
+/// The token found is kept for the request: a route method gets it with Token(), and the client as Token().Client.
 Class ApiKeys.Issuer.Auth
 {
 
-/// scope = "" checks only the token: the route methods check their scopes with $$$RequireScope
+/// scope = "" checks only the token; scope = Scoped.#NOROUTE answers 404 to a request with a valid token
 ClassMethod Authorize(
 	scope As %String,
 	Output httpStatus As %String) As %Boolean
@@ -20,6 +20,7 @@ ClassMethod Authorize(
 	Return:$$$ISERR(sc) ..Unauthorized("invalid_token", .httpStatus)
 	Set %ApiKeysToken = tok
 
+	Return:scope=##class(ApiKeys.Issuer.Scoped).#NOROUTE ..NotFound(.httpStatus)
 	Return:(scope '= "")&&'tok.Allows(scope) ..Forbidden(scope, .httpStatus)
 	Return 1
 }
@@ -42,6 +43,14 @@ ClassMethod Unauthorized(
 	Set %response.Status = httpStatus
 	Do %response.SetHeader("WWW-Authenticate", $SELECT(error="": "Bearer", 1: $$$FormatText("Bearer error=""%1""", error)))
 	Write {"error": ($SELECT(error="": "unauthorized", 1: error))}.%ToJSON()
+	Return 0
+}
+
+ClassMethod NotFound(Output httpStatus As %String) As %Boolean
+{
+	Set httpStatus = ##class(%CSP.REST).#HTTP404NOTFOUND
+	Set %response.Status = httpStatus
+	Write {"error": "not_found"}.%ToJSON()
 	Return 0
 }
 

@@ -18,7 +18,7 @@ ClassMethod OnPreDispatch(
 	pMethod As %String,
 	ByRef pContinue As %Boolean) As %Status
 {
-	Set pContinue = ##class(ApiKeys.Issuer.Auth).Authorize(..RequiredScope())
+	Set pContinue = ##class(ApiKeys.Issuer.Auth).Authorize(..RequiredScope(pUrl, pMethod))
 	Return $$$OK
 }
 

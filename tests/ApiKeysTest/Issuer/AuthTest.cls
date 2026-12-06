@@ -1,15 +1,5 @@
-Include ApiKeys
-
 Class ApiKeysTest.Issuer.AuthTest Extends ApiKeysTest.TestCase
 {
-
-ClassMethod Guarded(Output reached As %Boolean) As %Status
-{
-	Set reached = 0
-	$$$RequireScope("test:write")
-	Set reached = 1
-	Return $$$OK
-}
 
 Method TestNoHeader()
 {
@@ -37,7 +27,7 @@ Method TestInvalidToken()
 	Do $$$AssertNotTrue(##class(ApiKeys.Issuer.Auth).Authorize("test:read", .httpStatus), "Unknown token is denied")
 	Do $$$AssertEquals(httpStatus, ##class(%CSP.REST).#HTTP401UNAUTHORIZED, "401 is returned")
 	Do $$$AssertEquals(%response.GetHeader("WWW-Authenticate"), "Bearer error=""invalid_token""", "Challenge with invalid_token")
-	Do $$$AssertNotTrue($ISOBJECT($$$ApiKeysToken), "No token is set")
+	Do $$$AssertNotTrue($ISOBJECT(##class(ApiKeys.Issuer.Auth).Token()), "No token is set")
 
 	Do ..Request("Bearer ")
 	Do $$$AssertNotTrue(##class(ApiKeys.Issuer.Auth).Authorize("test:read", .httpStatus), "Empty token is denied")
@@ -65,8 +55,8 @@ Method TestSuccess()
 	Do $$$AssertTrue(##class(ApiKeys.Issuer.Auth).Authorize("test:read", .httpStatus), "Token with the scope is allowed")
 	Do $$$AssertEquals(httpStatus, "", "No error status")
 	Do $$$AssertEquals(%response.Status, "200 OK", "Response status is untouched")
-	Do $$$AssertTrue($ISOBJECT($$$ApiKeysToken), "Token is set")
-	Do $$$AssertEquals($$$ApiKeysToken.Hint, $EXTRACT(token, *-3, *), "The request token is set")
+	Do $$$AssertTrue($ISOBJECT(##class(ApiKeys.Issuer.Auth).Token()), "Token is set")
+	Do $$$AssertEquals(##class(ApiKeys.Issuer.Auth).Token().Hint, $EXTRACT(token, *-3, *), "The request token is set")
 }
 
 Method TestInsufficientScope()
@@ -77,7 +67,7 @@ Method TestInsufficientScope()
 	Do $$$AssertEquals(httpStatus, ##class(%CSP.REST).#HTTP403FORBIDDEN, "403 is returned")
 	Do $$$AssertEquals(%response.Status, ##class(%CSP.REST).#HTTP403FORBIDDEN, "403 is set in the response")
 	Do $$$AssertEquals(%response.GetHeader("WWW-Authenticate"), "Bearer error=""insufficient_scope"", scope=""test:write""", "Challenge with insufficient_scope")
-	Do $$$AssertEquals(..CountEvents($$$ApiKeysToken.Client, "deny"), 1, "Denial is logged")
+	Do $$$AssertEquals(..CountEvents(##class(ApiKeys.Issuer.Auth).Token().Client, "deny"), 1, "Denial is logged")
 }
 
 Method TestTokenOnlyCheck()
@@ -85,7 +75,7 @@ Method TestTokenOnlyCheck()
 	New %request, %response, %ApiKeysToken
 	Do ..Request("Bearer "_..Issue())
 	Do $$$AssertTrue(##class(ApiKeys.Issuer.Auth).Authorize("", .httpStatus), "Empty scope allows any active token")
-	Do $$$AssertTrue($ISOBJECT($$$ApiKeysToken), "Token is set")
+	Do $$$AssertTrue($ISOBJECT(##class(ApiKeys.Issuer.Auth).Token()), "Token is set")
 }
 
 Method TestTokenIsReset()
@@ -95,7 +85,7 @@ Method TestTokenIsReset()
 	Do ##class(ApiKeys.Issuer.Auth).Authorize("test:read")
 	Do ..Request()
 	Do ##class(ApiKeys.Issuer.Auth).Authorize("test:read")
-	Do $$$AssertNotTrue($ISOBJECT($$$ApiKeysToken), "Token of the previous request is cleared")
+	Do $$$AssertNotTrue($ISOBJECT(##class(ApiKeys.Issuer.Auth).Token()), "Token of the previous request is cleared")
 }
 
 Method TestAllows()
@@ -110,19 +100,18 @@ Method TestAllows()
 	Do $$$AssertNotTrue(##class(ApiKeys.Issuer.Auth).Allows(""), "Empty scope is denied")
 }
 
-Method TestRequireScope()
+Method TestNoRoute()
 {
 	New %request, %response, %ApiKeysToken
-	Do ..Request("Bearer "_..Issue($LISTBUILD("test:read", "test:write")))
-	Do ##class(ApiKeys.Issuer.Auth).Authorize("")
-	Do $$$AssertStatusOK(..Guarded(.reached), "Method returns OK")
-	Do $$$AssertTrue(reached, "Method with the scope runs to the end")
-
+	Set noRoute = ##class(ApiKeys.Issuer.Scoped).#NOROUTE
 	Do ..Request("Bearer "_..Issue())
-	Do ##class(ApiKeys.Issuer.Auth).Authorize("")
-	Do $$$AssertStatusOK(..Guarded(.reached), "Denied method still returns OK")
-	Do $$$AssertNotTrue(reached, "Method without the scope stops at the macro")
-	Do $$$AssertEquals(%response.Status, ##class(%CSP.REST).#HTTP403FORBIDDEN, "403 is set in the response")
+	Do $$$AssertNotTrue(##class(ApiKeys.Issuer.Auth).Authorize(noRoute, .httpStatus), "Request without a route is denied")
+	Do $$$AssertEquals(httpStatus, ##class(%CSP.REST).#HTTP404NOTFOUND, "404 is returned")
+	Do $$$AssertEquals(%response.Status, ##class(%CSP.REST).#HTTP404NOTFOUND, "404 is set in the response")
+
+	Do ..Request()
+	Do ##class(ApiKeys.Issuer.Auth).Authorize(noRoute, .httpStatus)
+	Do $$$AssertEquals(httpStatus, ##class(%CSP.REST).#HTTP401UNAUTHORIZED, "Without a token it is 401, not 404")
 }
 
 }

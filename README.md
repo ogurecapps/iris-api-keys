@@ -41,9 +41,6 @@ Classes
     ├── Credential                    persistent: encrypted tokens for outgoing requests
     └── Cipher                        encryption with the master key
 
-Include
-└── ApiKeys.inc                       $$$ApiKeysToken, $$$RequireScope
-
 SQL tables
 ├── ApiKeys_Issuer.Client, ApiKeys_Issuer.Token, ApiKeys_Issuer.Event
 └── ApiKeys_Outbound.Credential
@@ -58,7 +55,6 @@ All globals start with `ApiKeys.`, so a single global mapping covers the module'
 
 The module creates no web applications: the application creates its own and plugs the module in:
 
-- `Include ApiKeys` in classes that use the macros;
 - a subclass of `ApiKeys.Issuer.ScopeRegistry` that declares the application's scopes;
 - an API class that extends `ApiKeys.Issuer.REST`, or adds `ApiKeys.Issuer.Scoped` to its own REST base class;
 - optionally, a subclass of `ApiKeys.Issuer.Admin` for the admin endpoints.
@@ -130,17 +126,7 @@ ClassMethod List() As %Status
 }
 ```
 
-A class with its own `UrlMap` and an empty `SCOPE`, or with a scope that is not in the registry, does not compile.
-
-A single route can require one more scope with `$$$RequireScope` (add `Include ApiKeys` to the class):
-
-```objectscript
-ClassMethod Create() As %Status
-{
-    $$$RequireScope("orders:write")
-    ...
-}
-```
+A class with routes in its `UrlMap` (its own or inherited) and neither `SCOPE` nor [`UrlScopes`](#a-scope-for-each-route-urlscopes), or with a scope that is not in the registry, does not compile.
 
 ### The web application
 
@@ -162,10 +148,11 @@ do ##class(Security.Applications).Create("/acme/api", .props)
 | no `Authorization: Bearer` header | `401` | `Bearer` | `{"error": "unauthorized"}` |
 | unknown, expired or revoked token, or a disabled client | `401` | `Bearer error="invalid_token"` | `{"error": "invalid_token"}` |
 | the token lacks the scope | `403` | `Bearer error="insufficient_scope", scope="orders:write"` | `{"error": "insufficient_scope", "scope": "orders:write"}` |
+| with `UrlScopes`: a valid token, but the URL and method match no route | `404` | — | `{"error": "not_found"}` |
 
 A `403` is written to the audit log (`deny`), at most once a day per token and reason.
 
-The token of the current request is available as `$$$ApiKeysToken` (an `ApiKeys.Issuer.Token`, with the client in `$$$ApiKeysToken.Client`).
+The token of the current request is available as `##class(ApiKeys.Issuer.Auth).Token()` (an `ApiKeys.Issuer.Token`, with the client in `.Client`).
 
 ### Your own REST base class
 
@@ -180,57 +167,51 @@ ClassMethod OnPreDispatch(
     pMethod As %String,
     ByRef pContinue As %Boolean) As %Status
 {
-    set pContinue = ##class(ApiKeys.Issuer.Auth).Authorize(..RequiredScope())
+    set pContinue = ##class(ApiKeys.Issuer.Auth).Authorize(..RequiredScope(pUrl, pMethod))
     return $$$OK
 }
 
 }
 ```
 
-`Authorize` writes the `401`/`403` response itself and returns `0`. `ApiKeys.Issuer.REST` is exactly this class. A subclass that overrides `OnPreDispatch` must call `##super()` and respect `pContinue`.
+`Authorize` writes the `401`/`403`/`404` response itself and returns `0`. Pass the request's URL and method to `RequiredScope`: with `UrlScopes` the scope depends on the route. `ApiKeys.Issuer.REST` is exactly this class. A subclass that overrides `OnPreDispatch` must call `##super()` and respect `pContinue`.
 
-### One scope per route: `@method`
+### A scope for each route: `UrlScopes`
 
-When one class serves routes with different scopes, set `SCOPE = "@method"`. `OnPreDispatch` then only checks that the token is active, and each route method starts with `$$$RequireScope`:
+When one class serves routes with different scopes, leave `SCOPE` empty and declare the scope of each route in `XData UrlScopes`, next to `UrlMap`:
 
 ```objectscript
-Include ApiKeys
-
 Class Acme.API.Orders Extends ApiKeys.Issuer.REST
 {
-
-Parameter SCOPE = "@method";
 
 XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
 {
 <Routes>
     <Route Url="/orders" Method="GET" Call="List"/>
-    <Route Url="/orders" Method="POST" Call="Acme.Orders.Controller:Create"/>
+    <Route Url="/orders/:id" Method="GET,PUT" Call="Acme.Orders.Controller:Order"/>
 </Routes>
 }
 
-ClassMethod List() As %Status
+XData UrlScopes
 {
-    $$$RequireScope("orders:read")
-    ...
+<Routes>
+    <Route Url="/orders" Method="GET" Scope="orders:read"/>
+    <Route Url="/orders/:id" Method="GET" Scope="orders:read"/>
+    <Route Url="/orders/:id" Method="PUT" Scope="orders:write"/>
+</Routes>
 }
 
 }
 ```
 
-When the class compiles, every `Route` of its `UrlMap` is checked: the source of the route method must contain `$$$RequireScope` with a scope from the registry, otherwise the class does not compile and the error names the route. Rules for this mode:
-
-- The macro is written in the route method itself, with the scope as a string literal: a scope in a variable or a check in a helper method is not found.
-- The route method must be defined in the source of the class named in `Call` (or of the REST class itself). An inherited method cannot be checked: override it or remove the route.
-- The check runs when the REST class compiles. Editing only a controller (for example, removing `$$$RequireScope`) does not recompile the REST class, so also call the check from a unit test of the application, one line per API class:
-
-    ```objectscript
-    do $$$AssertStatusOK(##class(ApiKeys.Issuer.Scoped).Validate(##class(Acme.API.Orders).%ClassName(1), ##class(Acme.API.Orders).#SCOPE))
-    ```
+- A route in `UrlScopes` is identified by `Url` and `Method`, exactly as written in `UrlMap`. A `UrlMap` route with several methods needs a scope for each of them, here `GET` and `PUT` of `/orders/:id`.
+- The class does not compile if a route (other than `Disabled="true"`) has no scope, if `UrlScopes` names a route that is not in `UrlMap` or a scope that is not in the registry, or if both `SCOPE` and `UrlScopes` are set.
+- The scope is checked in `OnPreDispatch`, before the route method runs. The module finds the route the way `%CSP.REST` does: in `UrlMap` order, `:name` matching one path segment. A request with a valid token whose URL and method match no route gets `404`, so the check is never skipped.
+- `<Routes Extend="true">` is not supported in `UrlMap`: the inherited routes would not be checked.
 
 ### Routers with `Map Forward`
 
-`<Map Prefix="..." Forward="..."/>` entries are not checked: the forwarded class has its own check. A router class that only forwards to API classes with different scopes extends plain `%CSP.REST`, not `ApiKeys.Issuer.REST`: otherwise its own check would apply to every forwarded class.
+`<Map Prefix="..." Forward="..."/>` entries need no scope: the forwarded class has its own check, and with `UrlScopes` a request to a `Map` needs only a valid token in the router. A router class that only forwards to API classes with different scopes extends plain `%CSP.REST`, not `ApiKeys.Issuer.REST`: otherwise its own check would apply to every forwarded class.
 
 ### Issuing tokens
 
@@ -284,7 +265,7 @@ Choose one of two options.
 
 With the web application at `/api`, the endpoints answer at `/api/api-keys/...`, for example `/api/api-keys/scopes`. A request first passes the `OnPreDispatch` of the application's class, with its session and authentication, and then `Actor()` decides whether this user is an admin.
 
-- Do not make the application's REST class a subclass of `ApiKeys.Issuer.Admin`. A subclass's `UrlMap` replaces the parent's, so the endpoints would disappear, and `Actor()` would close the whole API.
+- Do not make the application's REST class a subclass of `ApiKeys.Issuer.Admin`. A subclass's `UrlMap` replaces the parent's (unless it has `Extend="true"`), so the endpoints would disappear, and `Actor()` would close the whole API.
 - Mount the endpoints in the class used by the admin UI, not in the integration API that extends `ApiKeys.Issuer.REST`. Otherwise every admin request would need a bearer token with that API's scope.
 - `Map` and `Route` entries are matched in order: put the `Map` before routes whose URL could also match `/api-keys/...`.
 
@@ -433,7 +414,6 @@ The API is also published on the host at `http://localhost:52780/demo/api/`. The
 
 ## Known limitations
 
-- **The `@method` check is textual.** It looks for the first `$$$RequireScope("...")` in the source of the route method, so a commented-out macro or a macro in a branch that does not always run also passes. It catches a forgotten check, not a misplaced one; the rest is up to code review.
 - **No master key rotation.** After the key changes, outbound tokens are set again.
 - **No cleanup.** The audit log and `^ApiKeys.DenyCount` grow until the application cleans them up.
 
