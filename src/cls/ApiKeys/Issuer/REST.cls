@@ -4,7 +4,7 @@
 /// Such a request runs as UnknownUser, so the web application needs an application role with READ on the namespace's
 /// database resource (for example MatchRoles = ":%DB_USER")
 /// A subclass that overrides OnPreDispatch must call ##super() and respect pContinue.
-Class ApiKeys.Issuer.REST Extends (%CSP.REST, ApiKeys.Issuer.Scoped)
+Class ApiKeys.Issuer.REST Extends (%CSP.REST, ApiKeys.Issuer.Scoped) [ DependsOn = ApiKeys.Issuer.Scoped ]
 {
 
 Parameter CONTENTTYPE = "application/json";
